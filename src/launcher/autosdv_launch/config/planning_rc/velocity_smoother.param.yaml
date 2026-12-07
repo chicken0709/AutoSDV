@@ -13,8 +13,8 @@
     enable_lateral_acc_limit: true     # To toggle the lateral acc filter on and off. You can switch it dynamically at runtime.
     lateral_acceleration_limits: [0.5, 0.5, 0.5, 0.5]             # max lateral acceleration limit [m/ss]
     min_curve_velocity: 0.5            # AutoSDV rc: 2.0 m/s is above the 8 km/h (2.22 m/s) cap, so corners were never slowed. min velocity at lateral acceleration limit and steering angle rate limit [m/s]
-    decel_distance_before_curve: 0.5   # AutoSDV rc: 3.5 m is most of a straight in the Lab 3 room, so the car slowed far too early. slow speed distance before a curve for lateral acceleration limit
-    decel_distance_after_curve: 2.0    # slow speed distance after a curve for lateral acceleration limit
+    decel_distance_before_curve: 1.0   # AutoSDV rc: 3.5 m is most of a straight in the Lab 3 room, so the car slowed far too early. slow speed distance before a curve for lateral acceleration limit
+    decel_distance_after_curve: 0.5    # slow speed distance after a curve for lateral acceleration limit
     min_decel_for_lateral_acc_lim_filter: -2.5  # deceleration limit applied in the lateral acceleration filter to avoid sudden braking [m/ss]
     # steering angle rate limit parameters
     enable_steering_rate_limit: true         # To toggle the steer rate filter on and off. You can switch it dynamically at runtime.
