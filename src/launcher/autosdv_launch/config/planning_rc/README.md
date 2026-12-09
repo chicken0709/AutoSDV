@@ -15,6 +15,7 @@ Each file here is a copy of upstream's (Autoware 1.5.0) with the changed lines m
 | `mission_planner.param.yaml` | arrival overshoot 2.0 -> 0.2 m | a lap is one route whose goal sits about 0.5-1 m behind the start; with 2.0 the route counts as arrived the moment Auto is pressed |
 | `behavior_path_planner.param.yaml` | `backward_path_length` 5.0 -> 0.2 m | the path behind the car reached the goal lanelet behind it and was cut at the goal, so the car never left |
 | `path_optimizer.param.yaml` | `enable_outside_drivable_area_stop` true -> false | a lap's path wraps round the loop; the drivable-area check misjudges it and holds the car at 0 m/s at the start. The lanes, the speed limit and the transmitter remain |
+| `stop_line.param.yaml` | `stop_duration_sec` 1.0 -> 3.0 | the final project's parking challenge: stop at a lanelet2 stop line in the slot, wait a few seconds, continue |
 | `trajectory_checker.param.yaml` | curvature 1.0 -> 1.2 | the car turns at 0.88 m radius (curvature 1.14); 1.0 rejects curves it can drive |
 
 **Copies to tune, unchanged.** `obstacle_stop.param.yaml`, `obstacle_slow_down.param.yaml`
