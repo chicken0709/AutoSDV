@@ -46,7 +46,7 @@
     dense_resample_dt: 0.2              # resample time interval for dense sampling [s]
     dense_min_interval_distance: 0.1    # minimum points-interval length for dense sampling [m]
     sparse_resample_dt: 0.5             # resample time interval for sparse sampling [s]
-    sparse_min_interval_distance: 4.0   # minimum points-interval length for sparse sampling [m]
+    sparse_min_interval_distance: 0.5   # AutoSDV rc: 4.0 m chords cut across the ~9 m lobby U-turn loop, a 126 deg turn between points that the planning validator rejects (relative_angle, 115 deg) -> emergency stop. minimum points-interval length for sparse sampling [m]
 
     # resampling parameters for post process
     post_max_trajectory_length: 300.0        # max trajectory length for resampling [m]

@@ -17,6 +17,7 @@ Each file here is a copy of upstream's (Autoware 1.5.0) with the changed lines m
 | `path_optimizer.param.yaml` | `enable_outside_drivable_area_stop` true -> false | a lap's path wraps round the loop; the drivable-area check misjudges it and holds the car at 0 m/s at the start. The lanes, the speed limit and the transmitter remain |
 | `stop_line.param.yaml` | `stop_duration_sec` 1.0 -> 3.0 | the final project's parking challenge: stop at a lanelet2 stop line in the slot, wait a few seconds, continue |
 | `trajectory_checker.param.yaml` | curvature 1.0 -> 1.2 | the car turns at 0.88 m radius (curvature 1.14); 1.0 rejects curves it can drive |
+| `velocity_smoother.param.yaml` | `sparse_min_interval_distance` 4.0 -> 0.5 m | beyond the first 2 s the smoother resamples every 4 m; across a U-turn loop ~9 m round that leaves a 126 deg turn between two points, the planning validator rejects the trajectory (`relative_angle`, 115 deg) and the car emergency-stops before it gets there |
 
 **Copies to tune, unchanged.** `obstacle_stop.param.yaml`, `obstacle_slow_down.param.yaml`
 and `velocity_smoother.param.yaml` are byte-for-byte copies of upstream's (Autoware 1.5.0,

@@ -19,10 +19,17 @@
 
   A map folder with a track.yaml (lab3_sim_lap writes one) starts the car at its
   start_pose instead.
+
+  object_recognition defaults to true here, so the planner sees RViz dummy objects
+  (rc_sim.launch.xml says why). A dummy pedestrian also triggers road_user_stop, which stops
+  ~5 m short. A dummy car tests obstacle_stop alone, as the real box does
+  (lab3/plan.md, Step 3).
 -->
 <launch>
   <arg name="map_path" description="REQUIRED: the team's map folder"/>
   <arg name="rviz" default="true"/>
+  <arg name="object_recognition" default="true"
+       description="track the RViz dummy objects, so obstacle_stop sees them (segment 3)"/>
   <arg name="speed_limit_config" default="$(find-pkg-share autosdv_speed_limit)/config/speed_limit.yaml"
        description="YAML with max_speed_kmh, re-read on change"/>
 
@@ -30,6 +37,7 @@
     <arg name="track_dir" value="$(var map_path)"/>
     <arg name="planning_profile" value="rc"/>
     <arg name="rviz" value="$(var rviz)"/>
+    <arg name="object_recognition" value="$(var object_recognition)"/>
   </include>
 
   <node pkg="autosdv_speed_limit" exec="speed_limit" name="autosdv_speed_limit" output="log">

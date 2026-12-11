@@ -18,6 +18,13 @@
   Autoware's own velocity planner deciding the profile. Results here are not graded: the speed
   loop runs in lockstep with the clock (lockstep:=true), but the rest of Autoware still races
   within a tick. `just sim grade` is the grade.
+
+  object_recognition (default false): when false, Autoware's simulator publishes the RViz
+  dummy objects only to .../detection/objects. An empty_objects_publisher keeps
+  /perception/object_recognition/objects empty, and the planner reads that topic, so it never
+  sees a dummy. When true, the tracker and map-based prediction turn the dummies into
+  /objects, so obstacle_stop and road_user_stop act on them. Lab 3's planning sim sets it
+  true. The default leaves Lab 2 and the grader as they were.
 -->
 <launch>
   <arg name="track_dir" default="$(find-pkg-share autosdv_rc_sim)/tracks/straight_2_6_11"
@@ -41,6 +48,8 @@
   <!-- tier4_simulator_component reads this from its including scope (planning_simulator declares it) -->
   <arg name="scenario_simulation" default="false"/>
   <arg name="planning_profile" default="stock" description="stock, or rc: autosdv_launch config/planning_rc/ (Lab 3)"/>
+  <arg name="object_recognition" default="false"
+       description="true: track and predict the RViz dummy objects so the planner sees them (Lab 3 obstacle tests); false: /perception/object_recognition/objects stays empty"/>
 
   <set_parameter name="use_sim_time" value="true"/>
 
@@ -90,7 +99,7 @@
     <arg name="launch_dummy_doors" value="false"/>
     <arg name="launch_scenario_simulator_v2_adapter" value="false"/>
     <arg name="perception/enable_detection_failure" value="false"/>
-    <arg name="perception/enable_object_recognition" value="false"/>
+    <arg name="perception/enable_object_recognition" value="$(var object_recognition)"/>
     <arg name="perception/enable_traffic_light" value="false"/>
     <arg name="perception/use_base_link_z" value="true"/>
     <arg name="sensing/visible_range" value="300.0"/>

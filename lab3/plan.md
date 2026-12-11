@@ -63,17 +63,16 @@ goal.
   - Gentle bends: a 1.5-2 m sideways shift over 3-4 m (the car's tightest turn has a
     0.88 m radius).
   - A lower `speed_limit` on the slot lanelet, for the "decelerate" points.
-- **Segment 2, U-turn:** two lanes through the lobby opening, so the route never uses a
-  lanelet twice:
-
-  ```
-           ┌─── lobby ───┐
-           │   ╭──→──╮   │      loop turns right (clockwise)
-           │   ↑     ↓   │      ~1.8 m between the lanes' centrelines
-           │   │     │   │
-   seg 1 ──┴─→─╯     ╰─→─┴── seg 3 (south)
-    (east)  in: west lane   out: east lane
-  ```
+- **Segment 2, U-turn:** an inbound and an outbound lane through the lobby opening, side
+  by side and sharing their middle boundary. **No two lanelets on the route may overlap, as the first simulation showed that if there are overlapping lanelets the routing gets cut.**
+  - Autoware's behavior path planner (`cutOverlappedLanes`) compares each route lanelet
+    with every one at least two steps later. At the first overlap larger than 0.001 m², it
+    cuts the path. No parameter turns this off.
+  - Consequence: with the way out drawn over the way in, the path ended at the lobby exit
+    and the car never got past the U-turn.
+  - Lanes that only touch (a shared boundary) overlap by zero area, so they are fine.
+    Lanelets need not be 1 m wide: the car is 0.33 m wide, so two ~0.6 m lanes fit a narrow
+    opening.
 - **Segment 4:** per-lanelet speed limits only (table below). Skip a `speed_bump`
   element: that module is off by default (`launch_speed_bump_module: false`).
 
@@ -118,15 +117,155 @@ closed clockwise loop, and this map isn't one, so it will fail.
       loaded by `autosdv_planning_component.launch.xml` when `planning_profile:=rc`.
       Rebuild once: `colcon build --base-paths src --symlink-install --cmake-args
       -DCMAKE_BUILD_TYPE=Release --packages-select autosdv_launch`.
+- [x] **U-turn emergency stop:** `planning_rc/velocity_smoother.param.yaml`,
+      `sparse_min_interval_distance` 4.0 -> 0.5 m. (Another reason why the first simulations failed)
+      - Beyond the first 2 s ahead of the car, the smoother keeps at least this much
+        spacing between trajectory points.
+      - 4 m chords across the ~9 m lobby loop left a 126° turn between neighbouring points.
+        The planning validator rejects anything over 115° (`relative_angle`), so the car
+        emergency-stopped as soon as the loop came into range, at the first parking bend.
+      - At 0.5 m the sharpest turn between points is 46°. RViz never showed the fold,
+        because it draws the path, not the smoother's resampled trajectory.
 - [x] **3 m/s:** `autosdv_speed_limit`'s `MAX_KMH` 10 -> 11. Then set `max_speed_kmh: 11` in
       `src/planning/autosdv_speed_limit/config/speed_limit.yaml` (it applies within a
       second, no restart). Lower it while tuning other segments.
-- [ ] **Obstacle stop:** verify, then tune (with step 4). Does the box appear on
-      `/perception/object_recognition/objects`? Does the corridor's 1.2 m pinch, with its
-      0.3 m lateral margin, stop the car with no box there? `stop_margin` is 0.5 m;
-      change `planning_rc/obstacle_stop.param.yaml` only if testing says so.
+- [ ] **Obstacle stop:** verify, then tune (Step 4a). `stop_margin` is 0.5 m; change
+      `planning_rc/obstacle_stop.param.yaml` only if testing says so.
+- [ ] **Pedestrians: `road_user_stop`, a second stop module (undecided, nothing changed yet).**
+      - Autoware's motion velocity planner runs it by default
+        (`launch_road_user_stop_module: true`). The `rc` profile has no copy of its
+        parameters, so it reads upstream's `road_user_stop.param.yaml` from `/opt`.
+      - Only **pedestrians and bicycles** (not `unknown`, not motorcycles), within 1.0 m
+        sideways of the trajectory (`obstacle_stop`: 0.3 m). Objects on crosswalks are
+        skipped.
+      - Stops **5.0 m** before them (`default_margin`; 3.0 m at the goal). That is the
+        full-size-car value.
+      - Several stop modules: the planner keeps the earliest stop. So a pedestrian on the
+        path stops the car ~5 m short, not 0.5 m.
+      - The real box is clustered as `unknown`. `road_user_stop` ignores it, so on the car
+        segment 3 is `obstacle_stop` alone.
+      - Options: (a) leave it and test segment 3 with a non-pedestrian dummy;
+        (b) `launch_road_user_stop_module` false for `planning_profile:=rc`;
+        (c) a `planning_rc/road_user_stop.param.yaml` copy with RC-scale margins.
+
+## Step 3.5: simulate before the car
+
+The RC simulator runs planning, control and the car's vehicle interface on a car model,
+plus dummy perception. It has no LiDAR, no NDT and no real perception.
+
+**Dummy objects reach the planner only since 2026-12-11.**
+- Before, `rc_sim.launch.xml` passed `perception/enable_object_recognition:=false`.
+- With that setting, Autoware's simulator does two things:
+  - It publishes the RViz dummy objects only to `/perception/object_recognition/detection/objects`.
+  - It runs an `empty_objects_publisher` that keeps `/perception/object_recognition/objects`
+    empty.
+- The planner reads `/objects`. So a dummy pedestrian on segment 3 was never seen, and the
+  car drove past it.
+
+Launch changes:
+- `src/sim/autosdv_rc_sim/launch/rc_sim.launch.xml`: new `object_recognition` argument,
+  passed to `perception/enable_object_recognition`. It defaults to `false`, so `just sim rc`,
+  Lab 2 Part 1 and `just sim grade` are unchanged.
+- `src/lab/autosdv_lab3/launch/lab3_planning_sim.launch.xml`: new `object_recognition`
+  argument, default `true`, passed through. Autoware's tracker and map-based prediction now
+  turn the dummy objects into `/objects`. Add `object_recognition:=false` for the old
+  behaviour.
+- The installed files are symlinks into `src/`, so no rebuild is needed.
+
+```bash
+just lab3 planning-sim lab3/map          # car spawns at the map origin = segment 1's start
+```
+
+In RViz: 2D Pose Estimate at the start if needed, then a 2D Goal Pose at segment 4's end,
+then **Auto**. Set `max_speed_kmh: 11` first.
+
+- [ ] **Route:** one goal drives all four segments. "No route" means a lanelet mistake.
+- [ ] **Parking:** into the slot, stops with the whole car inside the box, waits 3 s, continues.
+- [ ] **U-turn:** the planner accepts the loop and the car follows it. The real servo's
+      turning radius is still checked on the car.
+- [x] **Obstacle:** use RViz's 2D Dummy Car/Pedestrian tool to put an object on segment 3,
+      **velocity 0**. A moving one may be treated as crossing, and `ignore_crossing_obstacle`
+      is true. The car stops about 0.5 m before it, and continues after you delete it. This
+      tests planning only.
+      - Prefer a **dummy car** (or `unknown`, if the tool offers it). A **pedestrian** also
+        triggers `road_user_stop` (Step 3), which stops ~5 m short. That module never sees
+        the real box.
+      - Check that the object is on `/perception/object_recognition/objects`.
+      - Check which module stopped the car: the stop wall's label in RViz, or
+        `ros2 topic echo /api/planning/velocity_factors`.
+      - **Passed 2026-12-11** with a dummy car, Velocity 0. The stop wall was 0.5 m before
+        it, the car stopped there, and it drove on after the car was deleted.
+      - The 2D Dummy Car tool defaults to **3 m/s** (Autoware's `autoware.rviz`), so the
+        car drives off as soon as it is placed. Set Velocity to 0 under Panels → Tool
+        Properties → 2D Dummy Car before placing it. The setting resets on every sim restart.
+- [ ] **Speed:** 3.6 km/h over the bump, up to 10.8 km/h, then slows down.
+
+**Localization** isn't in the simulator. Replay the mapping bag, which drives the course,
+through the full stack:
+
+```bash
+just lab3 replay car_b lab3/map
+ros2 bag play lab3/bags/final_map --clock     # second terminal
+```
+
+- [ ] The pose holds through the lobby loop.
 
 ## Step 4: tune each segment on the car, recording bags (`just lab3 record`)
+
+### 4a. Does the LiDAR detect the real box?
+
+Test standing still first, then on a recorded bag at home.
+
+**1. Static test on the car** (no driving, no Auto):
+
+1. Car on **segment 3's start line**, facing south.
+2. `lab3/run.sh`, then 2D Pose Estimate in RViz. Wait until localization is initialized.
+3. **2D Goal Pose at segment 3's end line**, so the trajectory appears. Don't press Auto:
+   obstacle_stop only checks objects against the planned path.
+4. Put the box **in the middle of the lane, at least 0.5 m from both walls**, at 3 m,
+   2 m, 1 m, then about 0.5 m in front of the bumper. Use a box at least ~30 cm tall.
+5. At each distance, check:
+
+   | check | topic | if the box is missing |
+   |---|---|---|
+   | points survive the map filter | `/perception/object_recognition/detection/pointcloud_map_filtered/pointcloud` (RViz) | ground or compare-map filter removed it |
+   | becomes an object | `/perception/object_recognition/objects` (RViz) | clustering or tracking dropped it (fewer than 10 points?) |
+   | planner plans a stop | `ros2 topic echo /api/planning/velocity_factors`: `route-obstacle`, with a stop wall in RViz | object off the path (footprint + 0.3 m) |
+
+6. Remove the box: the object disappears, and the stop factor clears about 1 s later
+   ("continue").
+
+Things to know:
+- The compare-map filter deletes points within 0.5 m of the map (`distance_threshold`
+  in `pointcloud_map_filter_indoor.param.yaml`): the walls, and the floor for a short
+  box. So a box against a wall, or at the 1.2 m pinch, is invisible. The Lab 3 chair at
+  the final corner was exactly this case: 0.2-0.5 m from the wall, never an object.
+- If it is on `/objects`, obstacle_stop needs no changes: unknown objects count
+  (`check_inside: default: true`), and it stops 0.5 m before the box.
+- [ ] **Stopped position:** at about 0.5 m from the bumper, the box must stay on
+  `/objects`. If it drops out of the LiDAR's view, the stop releases about 1 s later and
+  the car drives into the box.
+- [ ] **No box:** no objects in the lane along segment 3.
+- Standing still is the **best case**: localization is steadiest, so walls match the map.
+  Phantom wall objects and late detection only show up in motion. Hence the bag below.
+
+**2. Record a bag, to iterate at home:** drive slowly toward the box by transmitter, stop
+short of it, then remove it. Record the raw sensors:
+
+```bash
+ros2 bag record -o lab3/bags/obstacle $(cat src/lab/autosdv_lab3/config/record/run_topics.txt)
+```
+
+At home, replay it through the full stack: real perception and obstacle stop, the same
+as on the car.
+
+```bash
+just lab3 replay car_b lab3/map
+ros2 bag play lab3/bags/obstacle --clock
+```
+
+Tune `planning_rc/obstacle_stop.param.yaml`, and perception if needed, against that bag
+before taking the car out again.
 
 ## Step 5: full single-round runs (bonus)
 
