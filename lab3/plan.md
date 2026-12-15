@@ -129,24 +129,22 @@ closed clockwise loop, and this map isn't one, so it will fail.
 - [x] **3 m/s:** `autosdv_speed_limit`'s `MAX_KMH` 10 -> 11. Then set `max_speed_kmh: 11` in
       `src/planning/autosdv_speed_limit/config/speed_limit.yaml` (it applies within a
       second, no restart). Lower it while tuning other segments.
-- [ ] **Obstacle stop:** verify, then tune (Step 4a). `stop_margin` is 0.5 m; change
-      `planning_rc/obstacle_stop.param.yaml` only if testing says so.
-- [ ] **Pedestrians: `road_user_stop`, a second stop module (undecided, nothing changed yet).**
-      - Autoware's motion velocity planner runs it by default
-        (`launch_road_user_stop_module: true`). The `rc` profile has no copy of its
-        parameters, so it reads upstream's `road_user_stop.param.yaml` from `/opt`.
-      - Only **pedestrians and bicycles** (not `unknown`, not motorcycles), within 1.0 m
-        sideways of the trajectory (`obstacle_stop`: 0.3 m). Objects on crosswalks are
-        skipped.
-      - Stops **5.0 m** before them (`default_margin`; 3.0 m at the goal). That is the
-        full-size-car value.
-      - Several stop modules: the planner keeps the earliest stop. So a pedestrian on the
-        path stops the car ~5 m short, not 0.5 m.
-      - The real box is clustered as `unknown`. `road_user_stop` ignores it, so on the car
-        segment 3 is `obstacle_stop` alone.
-      - Options: (a) leave it and test segment 3 with a non-pedestrian dummy;
-        (b) `launch_road_user_stop_module` false for `planning_profile:=rc`;
-        (c) a `planning_rc/road_user_stop.param.yaml` copy with RC-scale margins.
+- [ ] **Obstacle stop:** the obstacle is a **person standing mid-lane**. `stop_margin` 0.5 ->
+      1.0 m in `planning_rc/obstacle_stop.param.yaml`; verify on the car (Step 4a).
+      - The stop has no grace period. In the simulator it went 0.1 s after the object did: with
+        the car stopped in Auto, losing the object for 1 s let it drive 0.67 m, from 0.74 m to
+        0.07 m away (margin 0.5 m). The larger margin only buys time.
+      - It is measured along the path and only applies to objects on it, so it does not make
+        the car stop for corridor walls.
+- [ ] **Pedestrians: `road_user_stop`, a second stop module (left as it is).**
+      - Autoware runs it by default, with upstream's `road_user_stop.param.yaml` from `/opt`.
+        It stops **5.0 m** before **pedestrians and bicycles** (3.0 m at the goal) within 1.0 m
+        sideways of the trajectory. The planner keeps the earliest stop.
+      - It ignores `unknown`, which is what the LiDAR clustering calls everything. Only
+        CenterPoint can label a person `pedestrian`; it is expected not to from a LiDAR this
+        low, but that is unproven with the Robin-W and a real person.
+      - If the static test ever shows `pedestrian`: add a `planning_rc/road_user_stop.param.yaml`
+        with RC-scale margins.
 
 ## Step 3.5: simulate before the car
 
@@ -185,15 +183,15 @@ then **Auto**. Set `max_speed_kmh: 11` first.
       turning radius is still checked on the car.
 - [x] **Obstacle:** use RViz's 2D Dummy Car/Pedestrian tool to put an object on segment 3,
       **velocity 0**. A moving one may be treated as crossing, and `ignore_crossing_obstacle`
-      is true. The car stops about 0.5 m before it, and continues after you delete it. This
+      is true. The car stops about 1 m before it, and continues after you delete it. This
       tests planning only.
       - Prefer a **dummy car** (or `unknown`, if the tool offers it). A **pedestrian** also
-        triggers `road_user_stop` (Step 3), which stops ~5 m short. That module never sees
-        the real box.
+        triggers `road_user_stop` (Step 3), which stops ~5 m short. The real person is
+        expected to be `unknown`, which it ignores.
       - Check that the object is on `/perception/object_recognition/objects`.
       - Check which module stopped the car: the stop wall's label in RViz, or
         `ros2 topic echo /api/planning/velocity_factors`.
-      - **Passed 2026-12-11** with a dummy car, Velocity 0. The stop wall was 0.5 m before
+      - **Passed 2026-12-11** with a dummy car, Velocity 0, `stop_margin` 0.5 m. The stop wall was 0.5 m before
         it, the car stopped there, and it drove on after the car was deleted.
       - The 2D Dummy Car tool defaults to **3 m/s** (Autoware's `autoware.rviz`), so the
         car drives off as soon as it is placed. Set Velocity to 0 under Panels → Tool
@@ -212,45 +210,57 @@ ros2 bag play lab3/bags/final_map --clock     # second terminal
 
 ## Step 4: tune each segment on the car, recording bags (`just lab3 record`)
 
-### 4a. Does the LiDAR detect the real box?
+### 4a. Does the LiDAR detect a person?
 
-Test standing still first, then on a recorded bag at home.
+Static test first, then a recorded bag at home. **No Auto run with a real person until the
+static test passes**; then start with a person-sized dummy, someone ready on the transmitter.
 
-**1. Static test on the car** (no driving, no Auto):
+**1. Static test on the car** (no driving, no Auto), at **segment 1's start line**:
 
-1. Car on **segment 3's start line**, facing south.
-2. `lab3/run.sh`, then 2D Pose Estimate in RViz. Wait until localization is initialized.
-3. **2D Goal Pose at segment 3's end line**, so the trajectory appears. Don't press Auto:
+1. `lab3/run.sh`, 2D Pose Estimate in RViz, wait until localization is initialized.
+2. **2D Goal Pose** further along the route, so the trajectory appears. Don't press Auto:
    obstacle_stop only checks objects against the planned path.
-4. Put the box **in the middle of the lane, at least 0.5 m from both walls**, at 3 m,
-   2 m, 1 m, then about 0.5 m in front of the bumper. Use a box at least ~30 cm tall.
-5. At each distance, check:
+3. `source scripts/env.sh; lab3/person_test.py record`, and wait for READY.
+4. Leave the lane empty for 20 s.
+5. The person stands straight ahead, 3 m, 2 m, 1 m, then 0.5 m from the front bumper, 15 s
+   each. Not 5 m: the route bends towards the slot about 4 m in, so that is off the path.
+6. Walk well clear of the lane, wait 10 s, then Ctrl-C.
+7. `lab3/person_test.py report lab3/bags/person_<date>`.
 
-   | check | topic | if the box is missing |
-   |---|---|---|
-   | points survive the map filter | `/perception/object_recognition/detection/pointcloud_map_filtered/pointcloud` (RViz) | ground or compare-map filter removed it |
-   | becomes an object | `/perception/object_recognition/objects` (RViz) | clustering or tracking dropped it (fewer than 10 points?) |
-   | planner plans a stop | `ros2 topic echo /api/planning/velocity_factors`: `route-obstacle`, with a stop wall in RViz | object off the path (footprint + 0.3 m) |
+**If Claude Code runs the test** (on the car, or a machine that sees its ROS topics): the user
+does steps 1-2 and is the person in steps 4-6; Claude does steps 3 and 7.
+- Run `record` in the background and tell the user to walk out only once it prints READY. If it
+  prints NOT READY, it names the missing topics; no trajectory means no goal is set.
+- When the user is back and says so, stop it with `kill -INT <pid of person_test.py>`, wait for
+  "recorded ...", then run `report` on that bag.
+- Report each distance: seen or not, dropouts, label, whether obstacle_stop asked for a stop.
+  `CHECK:` at the end lists every problem; exit code 1 means there was at least one.
+- Never engage Auto. Nothing is analysed live, so this does not protect anyone.
 
-6. Remove the box: the object disappears, and the stop factor clears about 1 s later
-   ("continue").
+Then repeat at **segment 3's start line**, at least at 1 m and 0.5 m
+(`report ... --stands 1,0.5`): the walls there are different.
+
+- [ ] Seen at every distance, no dropout over 0.3 s, obstacle_stop asking for a stop.
+- [ ] Label always `unknown`. `pedestrian` means road_user_stop applies (Step 3).
+- [ ] Empty lane: nothing on the path.
 
 Things to know:
-- The compare-map filter deletes points within 0.5 m of the map (`distance_threshold`
-  in `pointcloud_map_filter_indoor.param.yaml`): the walls, and the floor for a short
-  box. So a box against a wall, or at the 1.2 m pinch, is invisible. The Lab 3 chair at
-  the final corner was exactly this case: 0.2-0.5 m from the wall, never an object.
-- If it is on `/objects`, obstacle_stop needs no changes: unknown objects count
-  (`check_inside: default: true`), and it stops 0.5 m before the box.
-- [ ] **Stopped position:** at about 0.5 m from the bumper, the box must stay on
-  `/objects`. If it drops out of the LiDAR's view, the stop releases about 1 s later and
-  the car drives into the box.
-- [ ] **No box:** no objects in the lane along segment 3.
-- Standing still is the **best case**: localization is steadiest, so walls match the map.
-  Phantom wall objects and late detection only show up in motion. Hence the bag below.
+- The person stands upright, mid-lane, at least 0.5 m from both walls. The compare-map filter
+  deletes points within about 0.5 m of the map (`distance_threshold` in
+  `pointcloud_map_filter_indoor.param.yaml`): walls **and floor**. So a 30 cm box, or someone
+  crouching or against a wall, may never become an object. The Lab 3 chair at the final corner
+  was this case: 0.2-0.5 m from the wall.
+- If a distance is NOT SEEN, find the stage that lost the person in RViz:
+  `/perception/object_recognition/detection/pointcloud_map_filtered/pointcloud` (the map
+  filter), then `.../detection/clustering/objects` (fewer than 10 points?), then
+  `/perception/object_recognition/objects` (tracking).
+- The ZED also detects people, on `/perception/object_recognition/detection/camera_objects`,
+  but nothing reads that topic: the planner only gets the LiDAR's objects.
+- Standing still is the **best case**: phantom wall objects and late detection only show up in
+  motion. Hence the bag below.
 
-**2. Record a bag, to iterate at home:** drive slowly toward the box by transmitter, stop
-short of it, then remove it. Record the raw sensors:
+**2. Record a bag, to iterate at home:** drive slowly toward a dummy by transmitter, stop
+short of it, then have it removed. Record the raw sensors:
 
 ```bash
 ros2 bag record -o lab3/bags/obstacle $(cat src/lab/autosdv_lab3/config/record/run_topics.txt)
