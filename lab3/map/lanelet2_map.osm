@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <osm generator="VMB">
-  <MetaInfo format_version="1" map_version="2" validation_version="1"/>
+  <MetaInfo format_version="1" map_version="3" validation_version="1"/>
   <node id="1" lat="" lon="">
     <tag k="local_x" v="2.0414"/>
     <tag k="local_y" v="0.3925"/>
@@ -92,13 +92,13 @@
     <tag k="ele" v="2.5178"/>
   </node>
   <node id="376" lat="" lon="">
-    <tag k="local_x" v="5.2829"/>
-    <tag k="local_y" v="24.4614"/>
+    <tag k="local_x" v="6.8611"/>
+    <tag k="local_y" v="24.3634"/>
     <tag k="ele" v="-0.0196"/>
   </node>
   <node id="378" lat="" lon="">
-    <tag k="local_x" v="5.3377"/>
-    <tag k="local_y" v="25.4599"/>
+    <tag k="local_x" v="6.9159"/>
+    <tag k="local_y" v="25.3619"/>
     <tag k="ele" v="-0.0196"/>
   </node>
   <node id="628" lat="" lon="">
@@ -1018,7 +1018,7 @@
     <member type="way" role="right" ref="338"/>
     <tag k="type" v="lanelet"/>
     <tag k="subtype" v="road"/>
-    <tag k="speed_limit" v="3"/>
+    <tag k="speed_limit" v="3.6"/>
     <tag k="location" v="urban"/>
     <tag k="one_way" v="yes"/>
   </relation>
