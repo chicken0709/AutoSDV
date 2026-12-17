@@ -62,6 +62,7 @@
     <arg name="launch_sensing" value="false"/>
     <arg name="launch_localization" value="false"/>
     <arg name="launch_perception" value="false"/>
+    <arg name="launch_map" value="false"/>        <!-- composed below: AutoSDV's map component, as the car loads it -->
     <arg name="launch_planning" value="false"/>   <!-- composed below, with the raised caps -->
     <arg name="launch_vehicle_interface" value="false"/>
     <arg name="system_run_mode" value="planning_simulation"/>
@@ -72,6 +73,14 @@
     <arg name="is_simulation" value="true"/>
     <arg name="use_sim_time" value="true"/>
     <arg name="rviz" value="$(var rviz)"/>
+  </include>
+
+  <!-- map: AutoSDV's component, so the sim reads autosdv_launch config/map/ like the car does.
+       Upstream's hard-codes /opt's lanelet2_map_loader.param.yaml, whose center_line_resolution
+       of 5.0 m cuts a Lab 3 U-turn lanelet into two chords meeting at a sharp corner -->
+  <include file="$(find-pkg-share autosdv_launch)/launch/components/autosdv_map_component.launch.xml">
+    <arg name="map_path" value="$(var track_dir)"/>
+    <arg name="use_sim_time" value="true"/>
   </include>
 
   <!-- planning: AutoSDV's component (upstream's, copied) with this package's common.param.yaml

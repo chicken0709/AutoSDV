@@ -67,7 +67,7 @@
         soft_collision_free_weight: 1.0        # soft weight for lateral error around the middle point
 
         # tracking error
-        lat_error_weight: 1.0       # weight for lateral error
+        lat_error_weight: 3.0       # AutoSDV rc: 1.0; hold the lane centreline rather than trade it for smoother steering
         yaw_error_weight: 0.0       # weight for yaw error
         yaw_error_rate_weight: 0.0  # weight for yaw error rate
         steer_input_weight: 1.0     # weight for steering input
