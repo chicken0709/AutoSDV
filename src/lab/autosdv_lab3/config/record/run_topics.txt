@@ -24,3 +24,5 @@
 /api/planning/steering_factors
 /map/pointcloud_map
 /localization/util/downsample/pointcloud
+/perception/object_recognition/objects
+/planning/planning_factors/obstacle_stop
