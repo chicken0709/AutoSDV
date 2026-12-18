@@ -10,10 +10,18 @@
 # (which is 314)") as localization initialized, taking down the pointcloud container
 # and every filter in it: no NDT input, no obstacle cloud, no occupancy grid
 # (2026-10-27). Loaded statically, it did not.
+#
+#   distance_threshold 0.5 -> 0.2 (final project, segment 3)
+#
+# The map includes the floor. The Robin-W sits 0.32 m up, so at 1 m from the bumper it sees
+# only the bottom ~0.55 m of a standing person, and at 0.5 every point of it was within the
+# threshold of the floor: lab3/bags/person_2026_12_17-08_13_55, replayed with car B's
+# corrected calibration, kept 740-1130 points on the person after the ground filter and
+# 7-8 after this one. Watch for wall and floor noise surviving as phantom objects.
 /**:
   ros__parameters:
     down_sample_voxel_size: 0.1
-    distance_threshold: 0.5
+    distance_threshold: 0.2
     downsize_ratio_z_axis: 0.6
     publish_debug_pcd: False
     use_dynamic_map_loading: false
