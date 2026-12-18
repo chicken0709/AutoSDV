@@ -27,8 +27,8 @@
 	branch = main
 [submodule "src/param/autoware_individual_params"]
 	path = src/param/autoware_individual_params
-	url = https://github.com/NEWSLabNTU/autoware_individual_params.git
-	branch = 1.5.0
+	url = https://github.com/chicken0709/autoware_individual_params.git
+	branch = sdv_final
 [submodule "src/sensor_component/external/seyond_ros_driver"]
 	path = src/sensor_component/external/seyond_ros_driver
 	url = https://github.com/NEWSLabNTU/seyond_ros_driver.git
